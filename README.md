@@ -106,6 +106,10 @@ reopens the setup window: press **Generate & rebuild**. Nothing is deleted;
 `build\` (the rebuilt game, save states, `config.ini`, `keybinds.ini`) and
 `rom.cfg` are kept. Untick the box to turn the check off (saved in `update.ini`).
 
+The prompt shows what changed in the new version (its release notes) and
+offers **Update now**, **Skip this version** and **Later**. A skipped
+version is not offered again (it is saved in `update.ini`); the next one is.
+
 The game has no battery save: progress is kept by its passwords.
 
 **Your saves are never lost or broken by an update.** Save states made by
@@ -151,6 +155,7 @@ git -C snesrecomp apply ../patches/snesrecomp-v10-savestates.patch
 git -C snesrecomp apply ../patches/snesrecomp-x-rewind-hotkey.patch
 git -C snesrecomp apply ../patches/snesrecomp-x-rom-gate.patch
 git -C snesrecomp apply ../patches/snesrecomp-x-rom-replace.patch
+git -C snesrecomp apply ../patches/snesrecomp-z-path-brackets.patch
 git -C recomp-ui apply ../patches/recomp-ui-host-toggle.patch
 git -C recomp-ui apply ../patches/recomp-ui-x-host-extras.patch
 ```

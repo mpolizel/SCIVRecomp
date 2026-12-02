@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.6 — 2026-12-02
+
+The game now installs and builds in a folder whose path has square brackets,
+such as "Recomps [SNES]". Before, the first-launch setup stopped with a CMake
+error saying src/gen is empty, because the build read the brackets as a search
+pattern and could not find the code it had just generated from your ROM. Your
+in-game saves and save states keep loading.
+
+The update prompt now shows what changed in the new version and offers three
+choices: Update now, Skip this version (that version is not offered again; the
+next one is) and Later. The updater also works in a folder whose path has
+square brackets: before, it skipped the save backup there and stopped before
+reopening the setup. This prompt appears from the next update on; the update
+to this version still uses the previous one.
+
 ## 0.1.5 — 2026-11-27
 
 Uncensored graphics and MSU-1 music, both chosen in the launcher's
