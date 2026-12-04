@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.8 — 2026-12-04
+
+Co-op for two players, chosen in the launcher's Settings (EXTRAS card, new
+Co-op row). It applies the fan hack Super Castlevania IV Co-op 1.0.1 by
+Materia Shrine (romhacking.net hack 10249; choose scivcoop.bps or
+scivcoop.ips): a second player on controller 2, or a CPU partner, plays
+alongside Simon. The hack runs on the SA-1 chip and already includes the
+Uncensored graphics, so the Uncensored row is not used while Co-op is on;
+MSU-1 music works with it.
+With Co-op on, the Controller page shows Player 2 with its own keys or
+gamepad; with it off, the game is exactly as before. Save states made with
+Co-op on only load with Co-op on. Your saves and save states keep loading.
+
 ## 0.1.7 — 2026-12-03
 
 Generate & rebuild works again. In the previous version it stopped right after

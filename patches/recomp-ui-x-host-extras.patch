@@ -1,8 +1,8 @@
 diff --git a/src/common/backends/imgui/launcher_imgui.cpp b/src/common/backends/imgui/launcher_imgui.cpp
-index 932baf6..26c5b32 100644
+index 932baf6..8f14645 100644
 --- a/src/common/backends/imgui/launcher_imgui.cpp
 +++ b/src/common/backends/imgui/launcher_imgui.cpp
-@@ -12844,6 +12844,90 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
+@@ -12844,6 +12844,96 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
      ImGui::EndChild();
  }
  
@@ -16,6 +16,12 @@ index 932baf6..26c5b32 100644
 +
 +void panel_host_extras_draw(LauncherModel* m, const LauncherTheme* thp) {
 +    const LauncherTheme& th = *thp;
++    if (m->host_player_count) {
++        // A host option (a co-op hack) can change the player count: the
++        // Controller page follows it at once.
++        const int hp = m->host_player_count();
++        if (hp >= 1 && hp <= LNG_MAX_PLAYERS) m->player_count = hp;
++    }
 +    if (begin_panel("extras", 0)) {
 +        eyebrow(m->host_extras_title && m->host_extras_title[0]
 +                    ? m->host_extras_title : "EXTRAS");
@@ -93,7 +99,7 @@ index 932baf6..26c5b32 100644
  static void draw_rom_patch(LauncherModel* m, const LauncherTheme& th) {
      if (!m || !m->rom_patch_supported) return;
  
-@@ -12996,6 +13080,7 @@ const LauncherPanel kPanelRegistry[] = {
+@@ -12996,6 +13086,7 @@ const LauncherPanel kPanelRegistry[] = {
      { "input",             LNG_VIEW_SETTINGS,   LNG_SLOT_SIDE, avail_input,  panel_input_draw },
      { "system",            LNG_VIEW_SETTINGS,   LNG_SLOT_SIDE, avail_system, panel_system_draw },
      { "solar",             LNG_VIEW_SETTINGS,   LNG_SLOT_SIDE, avail_solar,  panel_solar_draw },
@@ -102,24 +108,29 @@ index 932baf6..26c5b32 100644
      { "controller_config", LNG_VIEW_CONTROLLER, LNG_SLOT_WIDE, nullptr,      panel_controller_config_draw },
      { nullptr,              LNG_VIEW_DASHBOARD,  0,             nullptr,      nullptr },   // sentinel
 diff --git a/src/common/launcher_model.c b/src/common/launcher_model.c
-index 08c08c4..950de81 100644
+index 08c08c4..b1a383c 100644
 --- a/src/common/launcher_model.c
 +++ b/src/common/launcher_model.c
-@@ -598,6 +598,9 @@ void launcher_model_init(LauncherModel* m,
+@@ -598,6 +598,14 @@ void launcher_model_init(LauncherModel* m,
          m->host_toggle_help     = game->host_toggle_help;
          m->host_toggle_get      = game->host_toggle_get;
          m->host_toggle_set      = game->host_toggle_set;
 +        m->host_extras_title    = game->host_extras_title;
 +        m->host_extras          = game->host_extras;
 +        m->num_host_extras      = game->host_extras ? game->num_host_extras : 0;
++        m->host_player_count    = game->host_player_count;
++        if (m->host_player_count) {
++            const int hp = m->host_player_count();
++            if (hp >= 1 && hp <= LNG_MAX_PLAYERS) m->player_count = hp;
++        }
          m->has_frame_blend      = game->has_frame_blend != 0;
          m->has_run_ahead        = game->has_run_ahead != 0;
          m->has_shader           = game->has_shader != 0;
 diff --git a/src/common/launcher_model.h b/src/common/launcher_model.h
-index acfc9b3..bb0d612 100644
+index acfc9b3..5042012 100644
 --- a/src/common/launcher_model.h
 +++ b/src/common/launcher_model.h
-@@ -376,6 +376,10 @@ typedef struct {
+@@ -376,6 +376,11 @@ typedef struct {
      const char* host_toggle_help;
      int (*host_toggle_get)(void);
      void (*host_toggle_set)(int value);
@@ -127,6 +138,7 @@ index acfc9b3..bb0d612 100644
 +    const char* host_extras_title;
 +    const RecompLauncherHostExtra* host_extras;
 +    int num_host_extras;
++    int (*host_player_count)(void);
      bool has_frame_blend;
      bool has_run_ahead;
      bool has_shader;
@@ -144,7 +156,7 @@ index 5ffcf7a..86f77e5 100644
  // ---- ROM file-picker filter -----------------------------------------------------
  static const char* const kSnesRomPatterns[] = { "*.sfc", "*.smc", "*.fig", "*.swc" };
 diff --git a/src/recomp_launcher.h b/src/recomp_launcher.h
-index d6b9960..6fc1072 100644
+index d6b9960..750ce1c 100644
 --- a/src/recomp_launcher.h
 +++ b/src/recomp_launcher.h
 @@ -1753,6 +1753,31 @@ typedef struct RecompLauncherCRomRevision {
@@ -179,7 +191,7 @@ index d6b9960..6fc1072 100644
  typedef struct RecompLauncherCGameInfo {
      const char*    name;
      const char*    region;
-@@ -2498,7 +2523,16 @@ typedef struct RecompLauncherCGameInfo {
+@@ -2498,7 +2523,20 @@ typedef struct RecompLauncherCGameInfo {
      const char*        host_toggle_help;
      int              (*host_toggle_get)(void);
      void             (*host_toggle_set)(int value);
@@ -191,6 +203,10 @@ index d6b9960..6fc1072 100644
 +    const char*                    host_extras_title;
 +    const RecompLauncherHostExtra* host_extras;
 +    int                            num_host_extras;
++    /* Optional: the number of players right now, when a host option changes
++     * it (a co-op hack). Read on every draw of the EXTRAS card; NULL keeps
++     * num_players. */
++    int                          (*host_player_count)(void);
  } RecompLauncherCGameInfo;
 +#define RECOMP_LAUNCHER_HAS_HOST_EXTRAS 1
  #define RECOMP_LAUNCHER_HAS_VSYNC_VRR 1

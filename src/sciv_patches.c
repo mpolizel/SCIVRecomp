@@ -1,9 +1,16 @@
 /*
- * Super Castlevania IV -- the Uncensored hack and MSU-1 packs, applied in
- * memory.
+ * Super Castlevania IV -- the Co-op and Uncensored hacks and MSU-1 packs,
+ * applied in memory.
  *
- * Both are chosen in the launcher's Settings, EXTRAS card:
+ * All are chosen in the launcher's Settings, EXTRAS card:
  *
+ *   Co-op       Super Castlevania IV Co-op 1.0.1 (Materia Shrine): a second
+ *               player (or a CPU partner) on controller 2. Built on the
+ *               Uncensored hack, so it replaces that row while it is on, and
+ *               it moves the game onto the SA-1 chip, which the host picks up
+ *               from the patched ROM's header. With it on, the game reports
+ *               two players to the launcher, so the Controller page shows
+ *               Player 2 (ScivPatchesPlayerCount).
  *   Uncensored  Super Castlevania IV Uncensored 2.1 (ShadowOne333 and
  *               others): restores the crosses, blood and other art the US
  *               release censored. The player picks the hack's .ips; its
@@ -54,12 +61,12 @@
 
 enum { kHeader = 0x200 };
 
-typedef enum PatchKind { kBase, kAddon, kMsu } PatchKind;
+typedef enum PatchKind { kBase, kAddon, kMsu, kCoop } PatchKind;
 
 enum { kAddonFont, kAddonWhip, kAddonTitle, kAddons };
 
 typedef struct KnownPatch {
-    const char *sha256;  /* of the .ips file */
+    const char *sha256;  /* of the .ips / .bps file */
     const char *name;
     PatchKind kind;
     int addon;           /* kAddon: which one */
@@ -88,6 +95,12 @@ static const KnownPatch kPatches[] = {
       "Conn's MSU-1 patch (2024)", kMsu, 0, false },
     { "6617d259d28cf8c7508cc283f4397928a759bbc204cd115eb8abfe2e6297d848",
       "Conn's MSU-1 patch (2017)", kMsu, 0, false },
+    /* romhacking.net hack 10249, scivcoop.zip: the .bps and the .ips give the
+     * same 3 MiB SA-1 ROM from the headerless USA ROM. */
+    { "23e216e19d818ec398e47bf417c785cda01240cc3ce7fa2394acccb4e54f31ce",
+      "Super Castlevania IV Co-op 1.0.1", kCoop, 0, false },
+    { "5697ee7431e086edbe602955b561898c4887e31f5a3b05912fdbd3c4e5b08fd5",
+      "Super Castlevania IV Co-op 1.0.1", kCoop, 0, false },
 };
 enum { kKnown = sizeof(kPatches) / sizeof(kPatches[0]) };
 
@@ -103,6 +116,8 @@ enum { kTrackWram = 0x1120, kLoopTable = 0xFF700 /* $1F:F700 */ };
 
 static struct {
     bool loaded;
+    int coop_on;
+    char coop_path[1024];
     int unc_on;
     char unc_path[1024];
     int addon_on[kAddons];
@@ -112,6 +127,9 @@ static struct {
 
 /* What the chosen files are, worked out when they are chosen or loaded. */
 static struct {
+    int coop;                      /* kPatches index of the Co-op hack, or -1 */
+    char coop_status[512];
+    int coop_level;
     int unc;                       /* kPatches index of the hack, or -1 */
     char unc_status[512];
     int unc_level;
@@ -152,8 +170,10 @@ static void SaveSettings(void)
     char buf[4096];
     int n = snprintf(buf, sizeof(buf),
         "; Super Castlevania IV extras, set in the launcher (Settings, EXTRAS).\n"
+        "[Coop]\nEnabled = %d\nPatch = %s\n"
         "[Uncensored]\nEnabled = %d\nPatch = %s\nUsFont = %d\nUsWhipSound = %d\nUsTitleScreen = %d\n"
         "[MSU1]\nEnabled = %d\nFolder = %s\n",
+        s_set.coop_on, s_set.coop_path,
         s_set.unc_on, s_set.unc_path, s_set.addon_on[kAddonFont],
         s_set.addon_on[kAddonWhip], s_set.addon_on[kAddonTitle],
         s_set.msu_on, s_set.msu_dir);
@@ -184,7 +204,10 @@ static void LoadSettings(void)
             Trim(key); Trim(val);
             const bool unc = strcmp(section, "[Uncensored]") == 0;
             const bool msu = strcmp(section, "[MSU1]") == 0;
-            if (unc && !strcmp(key, "Enabled")) s_set.unc_on = atoi(val) != 0;
+            const bool coop = strcmp(section, "[Coop]") == 0;
+            if (coop && !strcmp(key, "Enabled")) s_set.coop_on = atoi(val) != 0;
+            else if (coop && !strcmp(key, "Patch")) snprintf(s_set.coop_path, sizeof(s_set.coop_path), "%s", val);
+            else if (unc && !strcmp(key, "Enabled")) s_set.unc_on = atoi(val) != 0;
             else if (unc && !strcmp(key, "Patch")) snprintf(s_set.unc_path, sizeof(s_set.unc_path), "%s", val);
             else if (unc && !strcmp(key, "UsFont")) s_set.addon_on[kAddonFont] = atoi(val) != 0;
             else if (unc && !strcmp(key, "UsWhipSound")) s_set.addon_on[kAddonWhip] = atoi(val) != 0;
@@ -251,6 +274,43 @@ static SDL_EnumerationResult SDLCALL AddonVisit(void *ud, const char *dir, const
     return SDL_ENUM_CONTINUE;
 }
 
+static void CheckCoop(void)
+{
+    s_chk.coop = -1;
+    s_chk.coop_level = 0;
+    if (!s_set.coop_path[0]) {
+        snprintf(s_chk.coop_status, sizeof(s_chk.coop_status),
+                 "Choose \"scivcoop.bps\" (or \"scivcoop.ips\") from the hack's version 1.0.1.");
+        return;
+    }
+    char hex[65];
+    const int k = Identify(s_set.coop_path, hex);
+    s_chk.coop_level = 2;
+    if (k == -2) {
+        snprintf(s_chk.coop_status, sizeof(s_chk.coop_status), "This file cannot be read.");
+        return;
+    }
+    if (k < 0 || kPatches[k].kind != kCoop) {
+        snprintf(s_chk.coop_status, sizeof(s_chk.coop_status),
+                 k >= 0 && (kPatches[k].kind == kBase || kPatches[k].kind == kAddon)
+                     ? "This is the Uncensored hack: choose it in the Uncensored row below. "
+                       "The Co-op hack already includes it."
+                 : k >= 0
+                     ? "This is an MSU-1 patch: choose its folder in the MSU-1 row below."
+                     : "Not a supported version of the hack. Files are checked by their SHA-256; "
+                       "this game knows Super Castlevania IV Co-op 1.0.1 (scivcoop.bps or "
+                       "scivcoop.ips).");
+        return;
+    }
+    s_chk.coop = k;
+    s_chk.coop_level = 1;
+    snprintf(s_chk.coop_status, sizeof(s_chk.coop_status),
+             "Recognized: %s. Set P2 to HUMAN or CPU in the game's OPTION screen.",
+             kPatches[k].name);
+}
+
+static bool CoopActive(void) { return s_set.coop_on && s_chk.coop >= 0; }
+
 static void CheckUncensored(void)
 {
     s_chk.unc = -1;
@@ -275,6 +335,8 @@ static void CheckUncensored(void)
                      ? "This is one of the hack's optional add-ons. Choose the main file, "
                        "\"Super Castlevania IV Uncensored (Headerless).ips\"; the add-ons beside "
                        "it are found on their own."
+                 : k >= 0 && kPatches[k].kind == kCoop
+                     ? "This is the Co-op hack: choose it in the Co-op row above."
                  : k >= 0
                      ? "This is an MSU-1 patch: choose its folder in the MSU-1 row below."
                      : "Not a supported version of the hack. Files are checked by their SHA-256; "
@@ -375,17 +437,74 @@ static void CheckMsu(void)
     }
 }
 
+/* With Co-op on, the Uncensored row (and its add-ons) is not applied: the
+ * Co-op hack is built on Uncensored 2.1 and rewrites some of the bytes the
+ * add-ons change. Say so on the row instead of failing quietly. */
+static void NoteCoopOverUncensored(void)
+{
+    if (!CoopActive() || !s_set.unc_on) return;
+    s_chk.unc_level = 0;
+    snprintf(s_chk.unc_status, sizeof(s_chk.unc_status),
+             "Not used while Co-op is on: the Co-op hack already has the Uncensored graphics "
+             "(its optional add-ons are not available with it).");
+}
+
 static void CheckAll(void)
 {
+    CheckCoop();
     CheckUncensored();
+    NoteCoopOverUncensored();
     CheckMsu();
+}
+
+static bool s_coop_live;           /* Co-op hack applied this run */
+
+int ScivPatchesPlayerCount(void)
+{
+    LoadSettings();
+    /* Turned off mid-game, the running game is still Co-op until restart. */
+    return CoopActive() || s_coop_live ? 2 : 1;
+}
+
+const char *ScivPatchesStateIdentity(void)
+{
+    return s_coop_live ? "sciv-coop-1.0.1" : NULL;
 }
 
 /* ---- the launcher's EXTRAS card --------------------------------------- */
 
 #ifdef RECOMP_LAUNCHER
+static int CoopGet(void) { LoadSettings(); return s_set.coop_on; }
+static void CoopSet(int on)
+{
+    LoadSettings();
+    s_set.coop_on = on != 0;
+    CheckUncensored();
+    NoteCoopOverUncensored();
+    SaveSettings();
+}
+static const char *CoopPath(void) { LoadSettings(); return s_set.coop_path; }
+static void CoopPick(const char *path)
+{
+    LoadSettings();
+    snprintf(s_set.coop_path, sizeof(s_set.coop_path), "%s", path);
+    CheckCoop();
+    s_set.coop_on = s_chk.coop >= 0;
+    CheckUncensored();
+    NoteCoopOverUncensored();
+    SaveSettings();
+}
+static const char *CoopStatus(int *level) { LoadSettings(); *level = s_chk.coop_level; return s_chk.coop_status; }
+
 static int UncGet(void) { LoadSettings(); return s_set.unc_on; }
-static void UncSet(int on) { LoadSettings(); s_set.unc_on = on != 0; SaveSettings(); }
+static void UncSet(int on)
+{
+    LoadSettings();
+    s_set.unc_on = on != 0;
+    CheckUncensored();
+    NoteCoopOverUncensored();
+    SaveSettings();
+}
 static const char *UncPath(void) { LoadSettings(); return s_set.unc_path; }
 static void UncPick(const char *path)
 {
@@ -393,6 +512,7 @@ static void UncPick(const char *path)
     snprintf(s_set.unc_path, sizeof(s_set.unc_path), "%s", path);
     CheckUncensored();
     s_set.unc_on = s_chk.unc >= 0;
+    NoteCoopOverUncensored();
     SaveSettings();
 }
 static const char *UncStatus(int *level) { LoadSettings(); *level = s_chk.unc_level; return s_chk.unc_status; }
@@ -401,6 +521,7 @@ static int UncSubCount(void)
 {
     LoadSettings();
     int n = 0;
+    if (CoopActive()) return 0;   /* not applied with Co-op */
     for (int a = 0; a < kAddons; ++a) if (s_chk.addon[a] >= 0) s_sub_map[n++] = a;
     return n;
 }
@@ -422,8 +543,28 @@ static void MsuPick(const char *path)
 static const char *MsuStatus(int *level) { LoadSettings(); *level = s_chk.msu_level; return s_chk.msu_status; }
 
 static const char *const kIpsPatterns[] = { "*.ips" };
+static const char *const kCoopPatterns[] = { "*.bps", "*.ips" };
 
 static const RecompLauncherHostExtra kExtras[] = {
+    {
+        .label = "Co-op (2 players)",
+        .help = "Super Castlevania IV Co-op 1.0.1 by Materia Shrine, a fan hack: a second "
+                "player on controller 2 (or a CPU partner) plays alongside Simon, each with "
+                "their own lives, health, hearts and weapons. It includes the Uncensored "
+                "graphics. Get it from romhacking.net (hack 10249), unzip it and choose "
+                "\"scivcoop.bps\" (or \"scivcoop.ips\"). In the game's OPTION screen, P2 picks "
+                "HUMAN, CPU or OFF. With Co-op on, Player 2's controls appear on the Controller "
+                "page. Your ROM file is never changed. A change made while playing applies the "
+                "next time the game starts.",
+        .pick_folder = 0,
+        .pick_title = "Choose the Co-op patch (.bps or .ips)",
+        .pick_patterns = kCoopPatterns,
+        .pick_pattern_count = 2,
+        .pick_description = "BPS or IPS patch",
+        .get_enabled = CoopGet, .set_enabled = CoopSet,
+        .get_path = CoopPath, .set_path = CoopPick,
+        .status = CoopStatus,
+    },
     {
         .label = "Uncensored graphics",
         .help = "Super Castlevania IV Uncensored 2.1, a fan hack: restores the crosses, blood "
@@ -463,6 +604,10 @@ void ScivPatchesConfigureLauncher(RecompLauncherCGameInfo *info)
     info->host_extras_title = "EXTRAS";
     info->host_extras = kExtras;
     info->num_host_extras = (int)(sizeof(kExtras) / sizeof(kExtras[0]));
+    /* Player 2 shows on the Controller page only with Co-op on, and follows
+     * the checkbox while the launcher is open. */
+    info->num_players = ScivPatchesPlayerCount();
+    info->host_player_count = ScivPatchesPlayerCount;
 }
 #endif
 
@@ -515,13 +660,16 @@ uint8_t *ScivReplaceRom(const uint8_t *rom, size_t size, size_t *out_size)
 {
     LoadSettings();
     CheckAll();   /* files may have moved since they were chosen */
-    const bool unc = s_set.unc_on && s_chk.unc >= 0;
+    const bool coop = CoopActive();
+    const bool unc = !coop && s_set.unc_on && s_chk.unc >= 0;
     const bool msu = s_set.msu_on && s_chk.msu_level == 1;
+    if (s_set.coop_on && !coop)
+        fprintf(stderr, "[extras] Co-op is on but not used: %s\n", s_chk.coop_status);
     if (s_set.unc_on && !unc)
         fprintf(stderr, "[extras] Uncensored is on but not used: %s\n", s_chk.unc_status);
     if (s_set.msu_on && !msu)
         fprintf(stderr, "[extras] MSU-1 is on but not used: %s\n", s_chk.msu_status);
-    if (!rom || (!unc && !msu))
+    if (!rom || (!coop && !unc && !msu))
         return NULL;
 
     /* Work on the bare ROM: a copier header is dropped. */
@@ -532,6 +680,13 @@ uint8_t *ScivReplaceRom(const uint8_t *rom, size_t size, size_t *out_size)
     memcpy(img, rom + head, img_size);
 
     bool changed = false;
+    if (coop && !Apply(&img, &img_size, s_set.coop_path, &kPatches[s_chk.coop])) {
+        /* Never fall back to a half-built image: play the plain game. */
+        free(img);
+        return NULL;
+    }
+    changed = coop;
+    s_coop_live = coop;
     if (unc && Apply(&img, &img_size, s_set.unc_path, &kPatches[s_chk.unc])) {
         changed = true;
         for (int a = 0; a < kAddons; ++a)

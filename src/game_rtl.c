@@ -36,6 +36,7 @@
 
 #include "beam_frame_driver.h"
 #include "common_rtl.h"
+#include "sciv_patches.h"
 
 /* Save states carry the CPU's place too, not only memory.
  *
@@ -96,4 +97,8 @@ const RtlGameInfo kGameInfo = {
     .state_save_extra = &GameStateSaveExtra,
     .state_load_extra = &GameStateLoadExtra,
     .on_state_loaded = &GameStateLoaded,
+    /* With the Co-op hack (an SA-1 cartridge with its own RAM) save states
+     * carry an identity, so a Co-op state and a plain one never load into
+     * each other; without it states are written exactly as before. */
+    .snapshot_guard_identity = &ScivPatchesStateIdentity,
 };

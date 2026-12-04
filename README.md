@@ -68,11 +68,24 @@ the game asks the driver for the dedicated one. If it still runs slowly,
 set the game's executable to **High performance** in Windows Settings →
 System → Display → Graphics.
 
-### Uncensored graphics and MSU-1 music
+### Co-op, Uncensored graphics and MSU-1 music
 
-The launcher's **Settings** page has an **EXTRAS** card with two options.
-Neither file is included here: you bring your own, as with the ROM.
+The launcher's **Settings** page has an **EXTRAS** card with three options.
+None of the files is included here: you bring your own, as with the ROM.
 
+- **Co-op (2 players)** uses the fan hack
+  [Super Castlevania IV Co-op](https://www.romhacking.net/hacks/10249)
+  1.0.1 by Materia Shrine: a second player on controller 2, or a CPU partner,
+  plays alongside Simon, each with their own lives, health, hearts and
+  weapons. Unzip it, press **Browse** and choose `scivcoop.bps` (or
+  `scivcoop.ips`). In the game's **OPTION** screen, **P2** picks HUMAN, CPU
+  or OFF. While Co-op is on, the launcher's **Controller** page shows
+  **Player 2**, with its own keys or gamepad. The hack already includes the
+  Uncensored graphics, so the Uncensored row (and its optional patches) is
+  not used while Co-op is on; MSU-1 music works with it. It runs on the
+  SA-1 chip, as the hack requires.
+  Save states made with Co-op on only load with Co-op on, and the ones made
+  without it only load without it.
 - **Uncensored graphics** uses the fan hack
   [Super Castlevania IV Uncensored](https://www.romhacking.net/hacks/2928)
   2.1 (ShadowOne333 and others), which restores the crosses, blood and other
@@ -90,8 +103,8 @@ Neither file is included here: you bring your own, as with the ROM.
 
 Each file is checked by its SHA-256 when you choose it, and the card says at
 once whether it is recognized. Your ROM file is never changed: when the game
-starts, after the ROM passes its own check, the hack and the pack are applied
-to the copy in memory. With both off the game is exactly as before. The
+starts, after the ROM passes its own check, the hacks and the pack are applied
+to the copy in memory. With all of them off the game is exactly as before. The
 choices are kept in `build\extras.ini`; a change made from the in-game
 launcher applies the next time the game starts. After a save state or rewind
 is loaded, the MSU-1 track starts over from its beginning.
@@ -258,10 +271,12 @@ turns that back on). Without those arguments and variables nothing changes.
 
 `recomp-ui-x-host-extras.patch` adds an EXTRAS card to the launcher's
 Settings for title-owned options that need a file or a folder (checkbox,
-Browse, the chosen path, a status line and sub-options);
+Browse, the chosen path, a status line and sub-options), and
+`GameInfo.host_player_count`, which lets a title change its number of players
+while the launcher is open (the Controller page follows it);
 `snesrecomp-x-rom-replace.patch` lets a title hand the host a different ROM
 image after the verified ROM was read (`SnesDesktopHostGame.replace_rom`).
-This project uses both for the Uncensored hack and MSU-1 packs
+This project uses both for the Co-op and Uncensored hacks and MSU-1 packs
 (`src/sciv_patches.c`).
 
 ## ROM identity
@@ -354,7 +369,7 @@ The scaffold stops where the game-specific work starts. In rough order:
 
 ## Players
 
-One player.
+One player; two with the Co-op hack on (see EXTRAS above).
 
 ## License
 
