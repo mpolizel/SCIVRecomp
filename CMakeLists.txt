@@ -41,6 +41,8 @@ add_executable(SuperCastlevaniaIvSNESRecomp
     src/main.c
     src/sciv_update.c
     src/sciv_patches.c
+    src/sciv_zip.c
+    src/sciv_inflate.c
     src/host_contract.c
     src/game_rtl.c
     src/gen_stubs.c

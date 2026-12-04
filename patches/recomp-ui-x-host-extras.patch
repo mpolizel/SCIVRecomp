@@ -1,8 +1,8 @@
 diff --git a/src/common/backends/imgui/launcher_imgui.cpp b/src/common/backends/imgui/launcher_imgui.cpp
-index 932baf6..8f14645 100644
+index 932baf6..ea41c6f 100644
 --- a/src/common/backends/imgui/launcher_imgui.cpp
 +++ b/src/common/backends/imgui/launcher_imgui.cpp
-@@ -12844,6 +12844,96 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
+@@ -12844,6 +12844,105 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
      ImGui::EndChild();
  }
  
@@ -78,6 +78,15 @@ index 932baf6..8f14645 100644
 +                    ImGui::PopStyleColor();
 +                }
 +            }
++            if (e->link_url && e->link_url[0]) {
++                const char* ll = e->link_label && e->link_label[0] ? e->link_label : e->link_url;
++#if defined(IMGUI_VERSION_NUM) && IMGUI_VERSION_NUM >= 19100
++                ImGui::TextLinkOpenURL(ui_text(ll), e->link_url);
++#else
++                if (ImGui::SmallButton(ui_text(ll))) SDL_OpenURL(e->link_url);
++#endif
++                if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", e->link_url);
++            }
 +            const int subs = e->sub_count ? e->sub_count() : 0;
 +            if (on && subs > 0 && e->sub_label) {
 +                ImGui::Indent(px(22));
@@ -99,7 +108,7 @@ index 932baf6..8f14645 100644
  static void draw_rom_patch(LauncherModel* m, const LauncherTheme& th) {
      if (!m || !m->rom_patch_supported) return;
  
-@@ -12996,6 +13086,7 @@ const LauncherPanel kPanelRegistry[] = {
+@@ -12996,6 +13095,7 @@ const LauncherPanel kPanelRegistry[] = {
      { "input",             LNG_VIEW_SETTINGS,   LNG_SLOT_SIDE, avail_input,  panel_input_draw },
      { "system",            LNG_VIEW_SETTINGS,   LNG_SLOT_SIDE, avail_system, panel_system_draw },
      { "solar",             LNG_VIEW_SETTINGS,   LNG_SLOT_SIDE, avail_solar,  panel_solar_draw },
@@ -156,10 +165,10 @@ index 5ffcf7a..86f77e5 100644
  // ---- ROM file-picker filter -----------------------------------------------------
  static const char* const kSnesRomPatterns[] = { "*.sfc", "*.smc", "*.fig", "*.swc" };
 diff --git a/src/recomp_launcher.h b/src/recomp_launcher.h
-index d6b9960..750ce1c 100644
+index d6b9960..b9a9029 100644
 --- a/src/recomp_launcher.h
 +++ b/src/recomp_launcher.h
-@@ -1753,6 +1753,31 @@ typedef struct RecompLauncherCRomRevision {
+@@ -1753,6 +1753,35 @@ typedef struct RecompLauncherCRomRevision {
      const char* note;        /* shown when this one is picked; NULL: none */
  } RecompLauncherCRomRevision;
  
@@ -186,12 +195,16 @@ index d6b9960..750ce1c 100644
 +    const char*      (*sub_label)(int index);
 +    int              (*sub_get)(int index);
 +    void             (*sub_set)(int index, int on);
++    /* Optional web link drawn under the status line (where to get the file);
++     * opened in the system browser. Appended for ABI stability. */
++    const char*        link_label;
++    const char*        link_url;
 +} RecompLauncherHostExtra;
 +
  typedef struct RecompLauncherCGameInfo {
      const char*    name;
      const char*    region;
-@@ -2498,7 +2523,20 @@ typedef struct RecompLauncherCGameInfo {
+@@ -2498,7 +2527,20 @@ typedef struct RecompLauncherCGameInfo {
      const char*        host_toggle_help;
      int              (*host_toggle_get)(void);
      void             (*host_toggle_set)(int value);

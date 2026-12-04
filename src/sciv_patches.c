@@ -44,6 +44,7 @@
  * selected again from its start.
  */
 #include "sciv_patches.h"
+#include "sciv_zip.h"
 
 #include "common_rtl.h"
 #include "snes/msu1.h"
@@ -128,13 +129,16 @@ static struct {
 /* What the chosen files are, worked out when they are chosen or loaded. */
 static struct {
     int coop;                      /* kPatches index of the Co-op hack, or -1 */
+    char coop_entry[260];          /* its name inside the chosen .zip, or "" */
     char coop_status[512];
     int coop_level;
     int unc;                       /* kPatches index of the hack, or -1 */
+    char unc_entry[260];           /* its name inside the chosen .zip, or "" */
     char unc_status[512];
     int unc_level;
     int addon[kAddons];            /* kPatches index found beside it, or -1 */
     char addon_path[kAddons][1024];
+    char addon_entry[kAddons][260]; /* inside the zip at addon_path, or "" */
     int msu;                       /* kPatches index of Conn's patch, or -1 */
     char msu_patch_path[1024];
     int msu_tracks;
@@ -224,25 +228,97 @@ static void LoadSettings(void)
 
 /* kPatches index of the file at `path` (by SHA-256), or -1; hex gets the
  * digest when the file could be read. */
-static int Identify(const char *path, char hex[65])
+static bool EndsWithI(const char *s, const char *ext)
 {
-    hex[0] = '\0';
-    size_t size = 0;
-    void *data = SDL_LoadFile(path, &size);
-    if (!data) return -2;
+    size_t n = strlen(s), e = strlen(ext);
+    return n >= e && SDL_strcasecmp(s + n - e, ext) == 0;
+}
+
+static int IdentifyBytes(const uint8_t *data, size_t size)
+{
     uint8_t digest[32];
-    sha256_compute((const uint8_t *)data, size, digest);
-    SDL_free(data);
+    char hex[65];
+    sha256_compute(data, size, digest);
     for (int i = 0; i < 32; ++i) snprintf(hex + 2 * i, 3, "%02x", digest[i]);
     for (int k = 0; k < kKnown; ++k)
         if (strcmp(kPatches[k].sha256, hex) == 0) return k;
     return -1;
 }
 
-static bool EndsWithI(const char *s, const char *ext)
+static int Identify(const char *path, char hex[65])
 {
-    size_t n = strlen(s), e = strlen(ext);
-    return n >= e && SDL_strcasecmp(s + n - e, ext) == 0;
+    hex[0] = '\0';
+    size_t size = 0;
+    void *data = SDL_LoadFile(path, &size);
+    if (!data) return -2;
+    const int k = IdentifyBytes((const uint8_t *)data, size);
+    SDL_free(data);
+    return k;
+}
+
+/* ---- a hack's .zip, chosen as is ---------------------------------------
+ * romhacking.net hands out each hack as a .zip; the player may choose that
+ * zip in place of the unzipped patch. Every .ips/.bps inside is identified by
+ * its SHA-256, exactly like a loose file. */
+
+static const char *const kZipPatchExts[] = { ".ips", ".bps" };
+enum { kZipMaxPatch = 8 << 20 };
+
+typedef struct ZipScan {
+    PatchKind want;                /* kCoop or kBase (main + add-ons) */
+    int main;                      /* kPatches index, or -1 */
+    char main_entry[260];
+    int addon[kAddons];
+    char addon_entry[kAddons][260];
+    int other;                     /* a known patch of another kind, or -1 */
+} ZipScan;
+
+static void ZipVisit(void *ud, const char *name, const uint8_t *data, size_t size)
+{
+    ZipScan *z = (ZipScan *)ud;
+    const int k = IdentifyBytes(data, size);
+    if (k < 0) return;
+    const KnownPatch *p = &kPatches[k];
+    const bool main_kind = p->kind == z->want;
+    if (main_kind) {
+        /* Prefer the headerless file (and, for Co-op, the .bps). */
+        const bool better = z->main < 0 ||
+            (kPatches[z->main].header && !p->header) ||
+            (z->want == kCoop && EndsWithI(name, ".bps") && !EndsWithI(z->main_entry, ".bps"));
+        if (better) { z->main = k; snprintf(z->main_entry, sizeof(z->main_entry), "%s", name); }
+    } else if (z->want == kBase && p->kind == kAddon) {
+        const int a = p->addon;
+        if (z->addon[a] < 0 || (kPatches[z->addon[a]].header && !p->header)) {
+            z->addon[a] = k;
+            snprintf(z->addon_entry[a], sizeof(z->addon_entry[a]), "%s", name);
+        }
+    } else if (z->other < 0) {
+        z->other = k;
+    }
+}
+
+/* Scans the zip at `path`; false when it cannot be read as a zip. */
+static bool ScanZip(const char *path, PatchKind want, ZipScan *z)
+{
+    memset(z, 0, sizeof(*z));
+    z->want = want;
+    z->main = z->other = -1;
+    for (int a = 0; a < kAddons; ++a) z->addon[a] = -1;
+    return ScivZipForEach(path, kZipPatchExts, 2, kZipMaxPatch, ZipVisit, z);
+}
+
+/* A patch's bytes, from a loose file (entry "") or from inside a zip;
+ * malloc'd, the caller frees. */
+static uint8_t *LoadPatch(const char *path, const char *entry, size_t *size)
+{
+    if (entry && entry[0]) return ScivZipLoad(path, entry, size);
+    size_t n = 0;
+    void *data = SDL_LoadFile(path, &n);
+    if (!data) return NULL;
+    uint8_t *copy = (uint8_t *)malloc(n ? n : 1);
+    if (copy) { memcpy(copy, data, n); *size = n; }
+    SDL_free(data);
+    return copy;
 }
 
 /* Add-ons beside the hack's .ips: the hack's zip keeps them in
@@ -277,10 +353,37 @@ static SDL_EnumerationResult SDLCALL AddonVisit(void *ud, const char *dir, const
 static void CheckCoop(void)
 {
     s_chk.coop = -1;
+    s_chk.coop_entry[0] = '\0';
     s_chk.coop_level = 0;
     if (!s_set.coop_path[0]) {
         snprintf(s_chk.coop_status, sizeof(s_chk.coop_status),
-                 "Choose \"scivcoop.bps\" (or \"scivcoop.ips\") from the hack's version 1.0.1.");
+                 "Choose the hack's \"scivcoop.zip\" as downloaded (or \"scivcoop.bps\" from it), "
+                 "version 1.0.1.");
+        return;
+    }
+    if (ScivZipIsZip(s_set.coop_path)) {
+        ZipScan z;
+        s_chk.coop_level = 2;
+        if (!ScanZip(s_set.coop_path, kCoop, &z)) {
+            snprintf(s_chk.coop_status, sizeof(s_chk.coop_status), "This zip cannot be read.");
+            return;
+        }
+        if (z.main < 0) {
+            snprintf(s_chk.coop_status, sizeof(s_chk.coop_status),
+                     z.other >= 0 && (kPatches[z.other].kind == kBase || kPatches[z.other].kind == kAddon)
+                         ? "This is the Uncensored hack's zip: choose it in the Uncensored row below. "
+                           "The Co-op hack already includes it."
+                         : "No supported version of the Co-op hack in this zip. Files are checked by "
+                           "their SHA-256; this game knows Super Castlevania IV Co-op 1.0.1 "
+                           "(scivcoop.zip).");
+            return;
+        }
+        s_chk.coop = z.main;
+        snprintf(s_chk.coop_entry, sizeof(s_chk.coop_entry), "%s", z.main_entry);
+        s_chk.coop_level = 1;
+        snprintf(s_chk.coop_status, sizeof(s_chk.coop_status),
+                 "Recognized: %s (%s in the zip). Set P2 to HUMAN or CPU in the game's OPTION "
+                 "screen.", kPatches[z.main].name, z.main_entry);
         return;
     }
     char hex[65];
@@ -314,12 +417,50 @@ static bool CoopActive(void) { return s_set.coop_on && s_chk.coop >= 0; }
 static void CheckUncensored(void)
 {
     s_chk.unc = -1;
-    for (int a = 0; a < kAddons; ++a) { s_chk.addon[a] = -1; s_chk.addon_path[a][0] = '\0'; }
+    s_chk.unc_entry[0] = '\0';
+    for (int a = 0; a < kAddons; ++a) {
+        s_chk.addon[a] = -1;
+        s_chk.addon_path[a][0] = '\0';
+        s_chk.addon_entry[a][0] = '\0';
+    }
     s_chk.unc_level = 0;
     if (!s_set.unc_path[0]) {
         snprintf(s_chk.unc_status, sizeof(s_chk.unc_status),
-                 "Choose \"Super Castlevania IV Uncensored (Headerless).ips\" (or the Header one) "
-                 "from the hack's version 2.1.");
+                 "Choose the hack's zip as downloaded (or \"Super Castlevania IV Uncensored "
+                 "(Headerless).ips\" from it), version 2.1.");
+        return;
+    }
+    if (ScivZipIsZip(s_set.unc_path)) {
+        ZipScan z;
+        s_chk.unc_level = 2;
+        if (!ScanZip(s_set.unc_path, kBase, &z)) {
+            snprintf(s_chk.unc_status, sizeof(s_chk.unc_status), "This zip cannot be read.");
+            return;
+        }
+        if (z.main < 0) {
+            snprintf(s_chk.unc_status, sizeof(s_chk.unc_status),
+                     z.other >= 0 && kPatches[z.other].kind == kCoop
+                         ? "This is the Co-op hack's zip: choose it in the Co-op row above."
+                         : "No supported version of the Uncensored hack in this zip. Files are "
+                           "checked by their SHA-256; this game knows Super Castlevania IV "
+                           "Uncensored 2.1.");
+            return;
+        }
+        s_chk.unc = z.main;
+        snprintf(s_chk.unc_entry, sizeof(s_chk.unc_entry), "%s", z.main_entry);
+        int found = 0;
+        for (int a = 0; a < kAddons; ++a) {
+            if (z.addon[a] < 0) continue;
+            s_chk.addon[a] = z.addon[a];
+            snprintf(s_chk.addon_path[a], sizeof(s_chk.addon_path[a]), "%s", s_set.unc_path);
+            snprintf(s_chk.addon_entry[a], sizeof(s_chk.addon_entry[a]), "%s", z.addon_entry[a]);
+            ++found;
+        }
+        s_chk.unc_level = 1;
+        snprintf(s_chk.unc_status, sizeof(s_chk.unc_status),
+                 "Recognized: %s (%s, in the zip)%s", kPatches[z.main].name,
+                 kPatches[z.main].header ? "Header" : "Headerless",
+                 found ? ". Its optional add-ons are below." : ".");
         return;
     }
     char hex[65];
@@ -542,8 +683,8 @@ static void MsuPick(const char *path)
 }
 static const char *MsuStatus(int *level) { LoadSettings(); *level = s_chk.msu_level; return s_chk.msu_status; }
 
-static const char *const kIpsPatterns[] = { "*.ips" };
-static const char *const kCoopPatterns[] = { "*.bps", "*.ips" };
+static const char *const kUncPatterns[] = { "*.zip", "*.ips" };
+static const char *const kCoopPatterns[] = { "*.zip", "*.bps", "*.ips" };
 
 static const RecompLauncherHostExtra kExtras[] = {
     {
@@ -551,37 +692,42 @@ static const RecompLauncherHostExtra kExtras[] = {
         .help = "Super Castlevania IV Co-op 1.0.1 by Materia Shrine, a fan hack: a second "
                 "player on controller 2 (or a CPU partner) plays alongside Simon, each with "
                 "their own lives, health, hearts and weapons. It includes the Uncensored "
-                "graphics. Get it from romhacking.net (hack 10249), unzip it and choose "
-                "\"scivcoop.bps\" (or \"scivcoop.ips\"). In the game's OPTION screen, P2 picks "
-                "HUMAN, CPU or OFF. With Co-op on, Player 2's controls appear on the Controller "
-                "page. Your ROM file is never changed. A change made while playing applies the "
-                "next time the game starts.",
+                "graphics. Download it from romhacking.net (link below) and choose the "
+                "downloaded \"scivcoop.zip\" as it is (or \"scivcoop.bps\" from it). In the "
+                "game's OPTION screen, P2 picks HUMAN, CPU or OFF. With Co-op on, Player 2's "
+                "controls appear on the launcher. Your ROM file is never changed. A change made "
+                "while playing applies the next time the game starts.",
         .pick_folder = 0,
-        .pick_title = "Choose the Co-op patch (.bps or .ips)",
+        .pick_title = "Choose the Co-op hack (scivcoop.zip, or its .bps)",
         .pick_patterns = kCoopPatterns,
-        .pick_pattern_count = 2,
-        .pick_description = "BPS or IPS patch",
+        .pick_pattern_count = 3,
+        .pick_description = "Hack zip or patch (.zip, .bps, .ips)",
         .get_enabled = CoopGet, .set_enabled = CoopSet,
         .get_path = CoopPath, .set_path = CoopPick,
         .status = CoopStatus,
+        .link_label = "Get the Co-op hack on romhacking.net",
+        .link_url = "https://www.romhacking.net/hacks/10249/",
     },
     {
         .label = "Uncensored graphics",
         .help = "Super Castlevania IV Uncensored 2.1, a fan hack: restores the crosses, blood "
-                "and other art the US release censored. Get it from romhacking.net (hack 2928), "
-                "unzip it and choose \"Super Castlevania IV Uncensored (Headerless).ips\". "
-                "Your ROM file is never changed: the hack is applied in memory when the game "
-                "starts. A change made while playing applies the next time the game starts.",
+                "and other art the US release censored. Download it from romhacking.net (link "
+                "below) and choose the downloaded zip as it is (or \"Super Castlevania IV "
+                "Uncensored (Headerless).ips\" from it); its optional add-ons are found on their "
+                "own. Your ROM file is never changed: the hack is applied in memory when the "
+                "game starts. A change made while playing applies the next time the game starts.",
         .pick_folder = 0,
-        .pick_title = "Choose the Uncensored patch (.ips)",
-        .pick_patterns = kIpsPatterns,
-        .pick_pattern_count = 1,
-        .pick_description = "IPS patch (.ips)",
+        .pick_title = "Choose the Uncensored hack (its .zip, or the .ips)",
+        .pick_patterns = kUncPatterns,
+        .pick_pattern_count = 2,
+        .pick_description = "Hack zip or patch (.zip, .ips)",
         .get_enabled = UncGet, .set_enabled = UncSet,
         .get_path = UncPath, .set_path = UncPick,
         .status = UncStatus,
         .sub_count = UncSubCount, .sub_label = UncSubLabel,
         .sub_get = UncSubGet, .sub_set = UncSubSet,
+        .link_label = "Get the Uncensored hack on romhacking.net",
+        .link_url = "https://www.romhacking.net/hacks/2928/",
     },
     {
         .label = "MSU-1 music",
@@ -613,13 +759,17 @@ void ScivPatchesConfigureLauncher(RecompLauncherCGameInfo *info)
 
 /* ---- building the image ----------------------------------------------- */
 
-/* Apply the patch file at `path` to the headerless image in (*img, *size). */
-static bool Apply(uint8_t **img, size_t *size, const char *path, const KnownPatch *k)
+/* Apply the patch at `path` (or, when entry is not empty, the file `entry`
+ * inside the zip at `path`) to the headerless image in (*img, *size). */
+static bool Apply(uint8_t **img, size_t *size, const char *path, const char *entry,
+                  const KnownPatch *k)
 {
     size_t patch_size = 0;
-    void *patch = SDL_LoadFile(path, &patch_size);
-    if (!patch) {
-        fprintf(stderr, "[extras] cannot read '%s': %s not applied\n", path, k->name);
+    uint8_t *patch = LoadPatch(path, entry, &patch_size);
+    if (!patch || IdentifyBytes(patch, patch_size) != (int)(k - kPatches)) {
+        fprintf(stderr, "[extras] cannot read '%s%s%s': %s not applied\n", path,
+                entry && entry[0] ? "' > '" : "", entry ? entry : "", k->name);
+        free(patch);
         return false;
     }
     uint8_t *src = *img;
@@ -627,17 +777,17 @@ static bool Apply(uint8_t **img, size_t *size, const char *path, const KnownPatc
     uint8_t *with_header = NULL;
     if (k->header) {
         with_header = (uint8_t *)calloc(1, src_size + kHeader);
-        if (!with_header) { SDL_free(patch); return false; }
+        if (!with_header) { free(patch); return false; }
         memcpy(with_header + kHeader, src, src_size);
         src = with_header;
         src_size += kHeader;
     }
     uint8_t *out = NULL;
     size_t out_size = 0;
-    RomPatchStatus st = snes_rom_patch_apply(src, src_size, (const uint8_t *)patch, patch_size,
+    RomPatchStatus st = snes_rom_patch_apply(src, src_size, patch, patch_size,
                                              (size_t)16 << 20, &out, &out_size);
     free(with_header);
-    SDL_free(patch);
+    free(patch);
     if (st != kRomPatch_Ok || (k->header && out_size <= kHeader)) {
         fprintf(stderr, "[extras] %s could not be applied: %s\n", k->name,
                 st != kRomPatch_Ok ? snes_rom_patch_status_text(st) : "empty result");
@@ -651,8 +801,8 @@ static bool Apply(uint8_t **img, size_t *size, const char *path, const KnownPatc
     free(*img);
     *img = out;
     *size = out_size;
-    fprintf(stderr, "[extras] applied %s ('%s'), ROM now %u bytes\n", k->name, path,
-            (unsigned)out_size);
+    fprintf(stderr, "[extras] applied %s ('%s%s%s'), ROM now %u bytes\n", k->name, path,
+            entry && entry[0] ? "' > '" : "", entry ? entry : "", (unsigned)out_size);
     return true;
 }
 
@@ -680,20 +830,21 @@ uint8_t *ScivReplaceRom(const uint8_t *rom, size_t size, size_t *out_size)
     memcpy(img, rom + head, img_size);
 
     bool changed = false;
-    if (coop && !Apply(&img, &img_size, s_set.coop_path, &kPatches[s_chk.coop])) {
+    if (coop && !Apply(&img, &img_size, s_set.coop_path, s_chk.coop_entry, &kPatches[s_chk.coop])) {
         /* Never fall back to a half-built image: play the plain game. */
         free(img);
         return NULL;
     }
     changed = coop;
     s_coop_live = coop;
-    if (unc && Apply(&img, &img_size, s_set.unc_path, &kPatches[s_chk.unc])) {
+    if (unc && Apply(&img, &img_size, s_set.unc_path, s_chk.unc_entry, &kPatches[s_chk.unc])) {
         changed = true;
         for (int a = 0; a < kAddons; ++a)
             if (s_set.addon_on[a] && s_chk.addon[a] >= 0)
-                Apply(&img, &img_size, s_chk.addon_path[a], &kPatches[s_chk.addon[a]]);
+                Apply(&img, &img_size, s_chk.addon_path[a], s_chk.addon_entry[a],
+                      &kPatches[s_chk.addon[a]]);
     }
-    if (msu && Apply(&img, &img_size, s_chk.msu_patch_path, &kPatches[s_chk.msu])) {
+    if (msu && Apply(&img, &img_size, s_chk.msu_patch_path, "", &kPatches[s_chk.msu])) {
         changed = true;
         s_msu_live = true;
         if (kLoopTable + sizeof(s_loop) <= img_size)

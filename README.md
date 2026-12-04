@@ -72,13 +72,15 @@ System → Display → Graphics.
 
 The launcher's **Settings** page has an **EXTRAS** card with three options.
 None of the files is included here: you bring your own, as with the ROM.
+The Co-op and Uncensored rows have a link to the hack's page on
+romhacking.net, where you download it.
 
 - **Co-op (2 players)** uses the fan hack
   [Super Castlevania IV Co-op](https://www.romhacking.net/hacks/10249)
   1.0.1 by Materia Shrine: a second player on controller 2, or a CPU partner,
   plays alongside Simon, each with their own lives, health, hearts and
-  weapons. Unzip it, press **Browse** and choose `scivcoop.bps` (or
-  `scivcoop.ips`). In the game's **OPTION** screen, **P2** picks HUMAN, CPU
+  weapons. Press **Browse** and choose the `.zip` you downloaded (no need
+  to unzip it), or `scivcoop.bps` / `scivcoop.ips` from it. In the game's **OPTION** screen, **P2** picks HUMAN, CPU
   or OFF. While Co-op is on, the launcher's **Controller** page shows
   **Player 2**, with its own keys or gamepad. The hack already includes the
   Uncensored graphics, so the Uncensored row (and its optional patches) is
@@ -89,10 +91,12 @@ None of the files is included here: you bring your own, as with the ROM.
 - **Uncensored graphics** uses the fan hack
   [Super Castlevania IV Uncensored](https://www.romhacking.net/hacks/2928)
   2.1 (ShadowOne333 and others), which restores the crosses, blood and other
-  art the US release censored. Unzip it, press **Browse** and choose
-  `Super Castlevania IV Uncensored (Headerless).ips` (the Header one works
-  too). Its optional patches (US font, US chain-whip sound, original US title
-  screen) are found in the unzipped folder and appear as extra checkboxes.
+  art the US release censored. Press **Browse** and choose the `.zip` you
+  downloaded (no need to unzip it), or
+  `Super Castlevania IV Uncensored (Headerless).ips` from it (the Header one
+  works too). Its optional patches (US font, US chain-whip sound, original US
+  title screen) are found in the zip or the unzipped folder and appear as
+  extra checkboxes.
 - **MSU-1 music** plays an MSU-1 pack: fan-made soundtracks (orchestral,
   arranged, remastered) in CD quality instead of the cartridge's music. Press
   **Browse** and choose the folder holding Conn's MSU-1 patch
@@ -271,7 +275,8 @@ turns that back on). Without those arguments and variables nothing changes.
 
 `recomp-ui-x-host-extras.patch` adds an EXTRAS card to the launcher's
 Settings for title-owned options that need a file or a folder (checkbox,
-Browse, the chosen path, a status line and sub-options), and
+Browse, the chosen path, a status line, an optional web link and
+sub-options), and
 `GameInfo.host_player_count`, which lets a title change its number of players
 while the launcher is open (the Controller page follows it);
 `snesrecomp-x-rom-replace.patch` lets a title hand the host a different ROM

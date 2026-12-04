@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.9 — 2026-12-04
+
+The Co-op and Uncensored rows (Settings, EXTRAS card) now take the .zip you
+download from romhacking.net as it is: press Browse and choose the zip, no
+need to unzip it. The patch inside is found and checked the same way as
+before; a zip of the wrong hack says so. Each row also has a link to the
+hack's page on romhacking.net. Loose .bps/.ips files keep working.
+
+The update prompt is narrower: its text is wrapped instead of being one very
+long line, which made the window as wide as the screen. This applies from the
+next update on; the prompt that offers this version still uses the old one.
+
+Your saves and save states keep loading.
+
 ## 0.1.8 — 2026-12-04
 
 Co-op for two players, chosen in the launcher's Settings (EXTRAS card, new
