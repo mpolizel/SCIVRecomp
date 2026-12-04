@@ -173,6 +173,7 @@ git -C snesrecomp apply ../patches/snesrecomp-x-rewind-hotkey.patch
 git -C snesrecomp apply ../patches/snesrecomp-x-rom-gate.patch
 git -C snesrecomp apply ../patches/snesrecomp-x-rom-replace.patch
 git -C snesrecomp apply ../patches/snesrecomp-z-path-brackets.patch
+git -C snesrecomp apply ../patches/snesrecomp-zz-seat-guid.patch
 git -C recomp-ui apply ../patches/recomp-ui-host-toggle.patch
 git -C recomp-ui apply ../patches/recomp-ui-x-host-extras.patch
 ```
@@ -187,6 +188,13 @@ first frame (an IRQ/BRK storm). With the patch a host-invoked handler still
 running at the end of the field is parked like the main thread, the next field
 delivers its NMI on top of it, and the handler's own RTI later returns to the
 interrupted main program.
+
+`snesrecomp-zz-seat-guid.patch` lets a menu outside the game say which
+controller is which player. `config.ini` `[Controller] GuidP1` / `GuidP2`
+(an SDL joystick GUID) gives that seat to a controller of that model, and
+while one is plugged in no other controller takes the seat. The launcher
+inside the game still names the exact device and wins over the GUID. Without
+a GUID the seats fill in plug order, as before.
 
 `snesrecomp-raster-oam-and-hdma.patch` is the renderer fix shared with the
 other ports: per-line sprite tables, HDMA
