@@ -16,7 +16,8 @@ Reports of the game running slow can now be answered: the log says which
 graphics card, filter, Run-Ahead, VSync and display are in use, and once a
 minute how long each part of a frame takes.
 
-The program has an icon. Your settings, saves and save states are kept.
+Updates install faster from this version on. The program has an icon.
+Your settings, saves and save states are kept.
 
 ## 0.1.9 — 2026-12-04
 

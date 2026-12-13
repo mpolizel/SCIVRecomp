@@ -1317,6 +1317,12 @@ static void RunGame(bool classic)
         rom[i] = 0;
         SDL_free(t);
     }
+    if ((!rom[0] || !Exists(rom)) && s_rom_ok && s_rom[0]) {   /* the first start: only the setup knows the ROM so far */
+        char line[1300];
+        snprintf(rom, sizeof rom, "%s", s_rom);
+        snprintf(line, sizeof line, "%s\r\n", s_rom);
+        if (!s_test) SDL_SaveFile(path, line, strlen(line));
+    }
     char resume[1300] = "";
     snprintf(path, sizeof path, "%ssaves/menu_resume.sav", s_gamedir);
     if (!classic && s_paused && Exists(path)) snprintf(resume, sizeof resume, " --resume-state \"%s\"", path);

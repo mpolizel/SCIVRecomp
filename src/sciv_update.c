@@ -37,6 +37,8 @@
 static const char kUpdaterScript[] =
   "param([string]$Root, [string]$Url, [int]$WaitPid, [string]$Version)\r\n"
   "$ErrorActionPreference = 'Stop'\r\n"
+  /* Expand-Archive draws a progress bar that takes longer than the extraction. */
+  "$ProgressPreference = 'SilentlyContinue'\r\n"
   "$Host.UI.RawUI.WindowTitle = \"Super Castlevania IV Recomp - updating to $Version\"\r\n"
   "try {\r\n"
   "  Write-Host \"Super Castlevania IV Recomp update to $Version\"\r\n"
