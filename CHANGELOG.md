@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.0 — 2026-12-13
+
+A new menu, drawn like a Super Nintendo cartridge's own, opens when you start
+the game. It replaces the setup window and the launcher: the first start asks
+for your ROM and builds the game with its progress on screen, and from then on
+START GAME plays and OPTIONS has controls, video, sound, hotkeys, system,
+extras (Co-op, Uncensored, MSU-1) and updates. It works with a keyboard, a
+controller or the mouse, and with a controller plugged in it asks who plays.
+Ctrl+L (or Select+L3) pauses the game and goes back to the menu; START GAME
+continues from the same moment. The classic launcher is still there: OPTIONS,
+SYSTEM, CLASSIC LAUNCHER. Starting the game from RecompLauncher is unchanged.
+
+Reports of the game running slow can now be answered: the log says which
+graphics card, filter, Run-Ahead, VSync and display are in use, and once a
+minute how long each part of a frame takes.
+
+The program has an icon. Your settings, saves and save states are kept.
+
 ## 0.1.9 — 2026-12-04
 
 The Co-op and Uncensored rows (Settings, EXTRAS card) now take the .zip you

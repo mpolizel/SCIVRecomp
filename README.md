@@ -34,12 +34,29 @@ The zip is a **setup pack**: it contains the launcher, the recompiler and this
 source tree (with the framework patches already applied), but no game data.
 On first run:
 
-1. Unzip anywhere and start `SuperCastlevaniaIvSNESRecomp.exe`.
-2. Let it download the portable build tools (one time per machine), or point
-   it at a `cmake-clang-v1` zip you already have.
-3. Pick your own `Super Castlevania IV (USA).sfc` (CRC32 `b64ffb12`).
-4. Press **Generate & rebuild**. The playable game is built into `build/` and
-   started; run it from there afterwards.
+1. Unzip anywhere and start `SuperCastlevaniaIvSNESRecomp.exe`: the menu opens.
+2. **CHOOSE ROM FILE**: pick your own `Super Castlevania IV (USA).sfc` (CRC32
+   `b64ffb12`).
+3. **BUILD THE GAME**. It downloads the portable build tools (one time per
+   machine) and builds the game into `build/`, which takes a few minutes.
+4. **START GAME**. Start the same program to play again.
+
+### The menu
+
+START GAME plays; OPTIONS has the controls (with a controller plugged in,
+START GAME asks who plays), video, sound, hotkeys, system, extras and updates.
+Keyboard, controller and mouse all work. During play **Ctrl+L** (or
+**Select+L3**) pauses the game and goes back to the menu, and START GAME
+continues from the same moment. With SYSTEM > START GAME DIRECTLY on, the menu
+is skipped; hold **Shift** while starting the game to see it.
+
+The launcher described in the rest of this page is still there: SYSTEM >
+**CLASSIC LAUNCHER**, or start the program with `--launcher`. It has the mods
+page and **Generate & rebuild**; if the first build stops, START on that
+screen opens its setup, which can take the build tools from a `cmake-clang-v1`
+zip you already have. Both keep their settings in the same files. The menu's
+source is in `menu/`; it is built with the setup program and shipped in
+`snesmenu\`. Delete that folder and the classic launcher opens instead.
 
 [RecompLauncher](https://recomplauncher.com) can install it too: the release
 carries a `recomplauncher.json`, so the launcher asks for your ROM, builds the
@@ -56,8 +73,8 @@ any graphics card; pick a CRT or upscaler preset there if yours has room.
 Your choice is saved in `config.ini` and kept. The upscalers include
 **ScaleFX** and the neural **NNEDI3** presets.
 
-During play, **Ctrl+L** (or **Select+L3** on a controller) reopens the
-launcher: shader, window scale, volume and controls apply when you press
+When the game was started from the classic launcher, **Ctrl+L** (or
+**Select+L3** on a controller) reopens it: shader, window scale, volume and controls apply when you press
 **Resume**, without restarting the game. **I** cycles the audio interpolation
 between **Gaussian** (the console's own, the default), **Cubic** (crisper
 highs) and **Sinc**; it only changes what you hear, never the game, and the
@@ -115,13 +132,13 @@ is loaded, the MSU-1 track starts over from its beginning.
 
 ### Updates
 
-With **Check for updates on start** ticked (the default; on the launcher's main
-screen, next to **Skip launcher on boot**), the game asks GitHub for the latest
+With OPTIONS > UPDATES > **CHECK ON START** on (the default; the classic
+launcher has it too, as **Check for updates on start**), the game asks GitHub for the latest
 release when it starts and offers to install a newer one. Accepting closes the
 game, downloads the new setup pack, copies it over the install folder and
-reopens the setup window: press **Generate & rebuild**. Nothing is deleted;
+opens the menu again: press **BUILD THE GAME**. Nothing is deleted;
 `build\` (the rebuilt game, save states, `config.ini`, `keybinds.ini`) and
-`rom.cfg` are kept. Untick the box to turn the check off (saved in `update.ini`).
+`rom.cfg` are kept. Turn it off there to stop the check (saved in `update.ini`).
 
 The prompt shows what changed in the new version (its release notes) and
 offers **Update now**, **Skip this version** and **Later**. A skipped

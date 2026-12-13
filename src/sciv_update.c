@@ -41,6 +41,10 @@ static const char kUpdaterScript[] =
   "try {\r\n"
   "  Write-Host \"Super Castlevania IV Recomp update to $Version\"\r\n"
   "  Wait-Process -Id $WaitPid -ErrorAction SilentlyContinue\r\n"
+  /* The menu of this install, if one is still open: its file is replaced too. */
+  "  $menu = Join-Path $Root 'snesmenu\\SCIVMenu.exe'\r\n"
+  "  Start-Sleep -Milliseconds 500\r\n"
+  "  Get-Process SCIVMenu -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $menu } | Stop-Process -Force\r\n"
   "  $work = Join-Path $env:TEMP \"sciv-update-$Version\"\r\n"
   "  if (Test-Path $work) { Remove-Item -Recurse -Force $work }\r\n"
   "  New-Item -ItemType Directory $work | Out-Null\r\n"
@@ -86,7 +90,7 @@ static const char kUpdaterScript[] =
   "  (Get-Item -LiteralPath $setup).LastWriteTime = Get-Date\r\n"
   "  Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue\r\n"
   "  Write-Host ''\r\n"
-  "  Write-Host 'Done. The setup window opens next: press Generate & rebuild to build the new version.'\r\n"
+  "  Write-Host 'Done. The setup window opens next: press BUILD THE GAME (or Generate & rebuild) to finish.'\r\n"
   "  $psi = New-Object System.Diagnostics.ProcessStartInfo $setup\r\n"
   "  $psi.WorkingDirectory = $Root\r\n"
   "  [void][System.Diagnostics.Process]::Start($psi)\r\n"
@@ -108,8 +112,16 @@ static int ExeDir(wchar_t *out, size_t cap) {
   return 1;
 }
 
+/* update.ini sits beside the game. The setup program asks on the game's behalf
+ * before it opens the menu, so it reads the choice kept in build\, where the
+ * game and the menu save it: an OFF must hold whichever program is started. */
 static int SettingsPath(wchar_t *out, size_t cap) {
+  wchar_t sub[MAX_PATH];
   if (!ExeDir(out, cap)) return 0;
+  if (swprintf(sub, MAX_PATH, L"%ls\\build\\SuperCastlevaniaIvSNESRecomp.exe", out) > 0 &&
+      GetFileAttributesW(sub) != INVALID_FILE_ATTRIBUTES &&
+      wcscat_s(out, cap, L"\\build") != 0)
+    return 0;
   return wcscat_s(out, cap, L"\\update.ini") == 0;
 }
 
@@ -439,6 +451,10 @@ void ScivUpdateCheckOnStart(const char *current_version) {
       return;
     }
   }
+  {
+    const char *done = getenv("SNESRECOMP_UPDATE_CHECKED");
+    if (done && strcmp(done, "1") == 0) return;
+  }
   if (!FindInstallRoot(root, MAX_PATH)) return;
   if (PathExists(root, L".git")) return;  /* a checkout updates through git */
   if (!FetchLatest(tag, sizeof tag, url, sizeof url)) {
@@ -472,8 +488,8 @@ void ScivUpdateCheckOnStart(const char *current_version) {
            "first in the save-backups folder.\n\n"
            "Skip this version: you are not asked about %s again; a newer "
            "version will still be offered.\n\n"
-           "You can turn this check off on the launcher's main screen "
-           "(\"Check for updates on start\").",
+           "You can turn this check off in the menu: OPTIONS, UPDATES, "
+           "CHECK ON START.",
            tag, current_version, notes[0] ? "What's new:\n" : "",
            notes[0] ? strcat(notes, "\n\n") : "", tag);
   WrapText(raw, text, sizeof text, 90);
@@ -508,7 +524,10 @@ void ScivUpdateCheckOnStart(const char *current_version) {
     return;
   }
   fprintf(stderr, "[update] updater started for %s; exiting\n", tag);
-  exit(0);
+  {
+    const char *menu = getenv("SNESRECOMP_MENU");
+    exit(menu && strcmp(menu, "1") == 0 ? SCIV_EXIT_UPDATING : 0);
+  }
 }
 
 #else

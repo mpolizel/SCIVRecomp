@@ -13,8 +13,13 @@
 #ifndef SCIV_UPDATE_H
 #define SCIV_UPDATE_H
 
+/* The exit code when the player accepted an update from a game the SNES-style
+ * menu started: the menu closes too, so the updater can replace it. */
+enum { SCIV_EXIT_UPDATING = 43 };
+
 /* Checks, prompts and, if the player accepts, exits the process after
- * starting the updater. Returns normally otherwise. */
+ * starting the updater. Returns normally otherwise. Does nothing when
+ * SNESRECOMP_UPDATE_CHECKED=1: the program that opened the menu asked. */
 void ScivUpdateCheckOnStart(const char *current_version);
 
 /* The launcher checkbox. Persisted immediately. */
