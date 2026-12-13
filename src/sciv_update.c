@@ -43,10 +43,6 @@ static const char kUpdaterScript[] =
   "try {\r\n"
   "  Write-Host \"Super Castlevania IV Recomp update to $Version\"\r\n"
   "  Wait-Process -Id $WaitPid -ErrorAction SilentlyContinue\r\n"
-  /* The menu of this install, if one is still open: its file is replaced too. */
-  "  $menu = Join-Path $Root 'snesmenu\\SCIVMenu.exe'\r\n"
-  "  Start-Sleep -Milliseconds 500\r\n"
-  "  Get-Process SCIVMenu -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $menu } | Stop-Process -Force\r\n"
   "  $work = Join-Path $env:TEMP \"sciv-update-$Version\"\r\n"
   "  if (Test-Path $work) { Remove-Item -Recurse -Force $work }\r\n"
   "  New-Item -ItemType Directory $work | Out-Null\r\n"
@@ -68,6 +64,16 @@ static const char kUpdaterScript[] =
   "    & robocopy.exe $saves $backup /E /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null\r\n"
   "    if ($LASTEXITCODE -ge 8) { throw \"the save backup failed (robocopy exit $LASTEXITCODE)\" }\r\n"
   "    $before = & $hashes\r\n"
+  "  }\r\n"
+  /* The menu's own file is replaced too: close it if it is still open, and
+   * move the file aside, which Windows allows even while it runs. */
+  "  $menuDir = Join-Path $Root 'snesmenu'\r\n"
+  "  $menu = Join-Path $menuDir 'SCIVMenu.exe'\r\n"
+  "  Get-Process SCIVMenu -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $menu } | "
+      "ForEach-Object { [void]$_.CloseMainWindow(); [void]$_.WaitForExit(5000) }\r\n"
+  "  if (Test-Path -LiteralPath $menu) {\r\n"
+  "    Get-ChildItem -LiteralPath $menuDir -Filter *.old | Remove-Item -Force -ErrorAction SilentlyContinue\r\n"
+  "    Rename-Item -LiteralPath $menu ('SCIVMenu.' + (Get-Date -Format 'HHmmss') + '.old') -ErrorAction SilentlyContinue\r\n"
   "  }\r\n"
   "  Write-Host 'Installing (saves, save states and settings are kept)...'\r\n"
   "  & robocopy.exe $src.FullName $Root /E /R:2 /W:1 /NFL /NDL /NJH /NJS /NP "
