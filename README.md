@@ -175,6 +175,7 @@ git -C snesrecomp apply ../patches/snesrecomp-x-rom-replace.patch
 git -C snesrecomp apply ../patches/snesrecomp-z-path-brackets.patch
 git -C snesrecomp apply ../patches/snesrecomp-zz-seat-guid.patch
 git -C snesrecomp apply ../patches/snesrecomp-zzz-menu-exit.patch
+git -C snesrecomp apply ../patches/snesrecomp-zzzz-performance-log.patch
 git -C recomp-ui apply ../patches/recomp-ui-host-toggle.patch
 git -C recomp-ui apply ../patches/recomp-ui-x-host-extras.patch
 ```
@@ -203,6 +204,13 @@ Select+L3) keeps the exact moment in `saves/menu_resume.sav`, the game exits
 with code 42, and the menu passes `--resume-state` back on the next start, so
 the player continues from where they were. Started any other way, Ctrl+L
 opens the launcher inside the game, as before.
+
+`snesrecomp-zzzz-performance-log.patch` makes a "the game is slow" report
+answerable. The session log names the graphics card and the settings a frame's
+cost depends on (filter, Run-Ahead, vsync, HD Mode 7, display rate), again when
+one changes, and once a minute gives the fps, the milliseconds per frame spent
+on the game, the picture and the graphics driver, and whether the machine runs
+on battery.
 
 `snesrecomp-raster-oam-and-hdma.patch` is the renderer fix shared with the
 other ports: per-line sprite tables, HDMA
