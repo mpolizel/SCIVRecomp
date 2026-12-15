@@ -183,6 +183,7 @@ git -C snesrecomp apply ../patches/snesrecomp-raster-oam-and-hdma.patch
 git -C snesrecomp apply ../patches/snesrecomp-recomplauncher.patch
 git -C snesrecomp apply ../patches/snesrecomp-resume-state-restart.patch
 git -C snesrecomp apply ../patches/snesrecomp-setup-env-crlf.patch
+git -C snesrecomp apply ../patches/snesrecomp-setup-moved-folder.patch
 git -C snesrecomp apply ../patches/snesrecomp-shader-forces-opengl.patch
 git -C snesrecomp apply ../patches/snesrecomp-state-load-raster-reset.patch
 git -C snesrecomp apply ../patches/snesrecomp-v10-savestates.patch
@@ -192,7 +193,12 @@ git -C snesrecomp apply ../patches/snesrecomp-x-rom-replace.patch
 git -C snesrecomp apply ../patches/snesrecomp-z-path-brackets.patch
 git -C snesrecomp apply ../patches/snesrecomp-zz-seat-guid.patch
 git -C snesrecomp apply ../patches/snesrecomp-zzz-menu-exit.patch
+git -C snesrecomp apply ../patches/snesrecomp-zzzz-fast-renderer-default.patch
+git -C snesrecomp apply ../patches/snesrecomp-zzzz-pad-labels.patch
 git -C snesrecomp apply ../patches/snesrecomp-zzzz-performance-log.patch
+git -C snesrecomp apply ../patches/snesrecomp-zzzz-raster-journal-rollback.patch
+git -C snesrecomp apply ../patches/snesrecomp-zzzz-runahead-between-frames.patch
+git -C snesrecomp apply ../patches/snesrecomp-zzzz-runahead-wai-latch.patch
 git -C recomp-ui apply ../patches/recomp-ui-host-toggle.patch
 git -C recomp-ui apply ../patches/recomp-ui-x-host-extras.patch
 ```
@@ -222,12 +228,35 @@ with code 42, and the menu passes `--resume-state` back on the next start, so
 the player continues from where they were. Started any other way, Ctrl+L
 opens the launcher inside the game, as before.
 
+`snesrecomp-zzzz-fast-renderer-default.patch` makes the optimized picture
+renderer the default when `config.ini` does not name one. Only the file the
+game writes itself had `NewRenderer = 1`; one made by RecompLauncher or by the
+menu had no such line, and the game used the reference renderer, which takes
+over twice the time per picture. `NewRenderer = 0` still selects it.
+
+`snesrecomp-zzzz-pad-labels.patch` names the buttons of the save-state
+browser and of rewind as the player's controller names them. They showed the
+SNES names while the default mapping follows position, so "A LOAD" was the B
+button of an Xbox pad and pressing its A closed the menu. The hints now follow
+the controller (Xbox, PlayStation shapes, Nintendo) and any remapping; without
+a controller they keep the SNES names. What each button does is unchanged.
+
 `snesrecomp-zzzz-performance-log.patch` makes a "the game is slow" report
 answerable. The session log names the graphics card and the settings a frame's
 cost depends on (filter, Run-Ahead, vsync, HD Mode 7, display rate), again when
 one changes, and once a minute gives the fps, the milliseconds per frame spent
 on the game, the picture and the graphics driver, and whether the machine runs
 on battery.
+
+`snesrecomp-zzzz-runahead-wai-latch.patch`, `snesrecomp-zzzz-raster-journal-rollback.patch`
+and `snesrecomp-zzzz-runahead-between-frames.patch` complete what Run-Ahead
+puts back. Run-Ahead plays one to three frames ahead, shows the last one and
+goes back. Going back left out that the CPU was waiting for the next picture
+(`WAI`; some of the other ports stopped at a black screen) and the renderer's
+per-line journals, and the hidden frames drew a picture nobody sees. Now the
+picture is the same with Run-Ahead on or off. Save states keep their size and
+format: the wait flag uses a byte that was always zero, and older states load
+as before.
 
 `snesrecomp-raster-oam-and-hdma.patch` is the renderer fix shared with the
 other ports: per-line sprite tables, HDMA

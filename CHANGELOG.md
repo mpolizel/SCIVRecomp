@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.2.1 — 2026-12-15
+
+The game runs lighter on many PCs. It has a fast and a slow way to draw the
+picture, and when RecompLauncher or the new menu had made the settings file,
+the slow one was used. It now uses the fast one, in less than half the time per
+picture. On a weak laptop this can be what was missing to hold full speed.
+
+The Select+R menu (save states) and the rewind screen name the buttons of your
+own controller. They showed the Super Nintendo's names, so on an Xbox
+controller "A LOAD" was really B, and pressing A closed the menu. Now they show
+what is printed on an Xbox, PlayStation or Nintendo controller, also after you
+change the mapping. What each button does has not changed.
+
+The game builds again after its folder is moved or renamed. Before, the old
+folder was still written in the build's files and every build failed.
+
+Run-Ahead: going back after the hidden frames now restores everything the
+renderer keeps, so the picture is the same with Run-Ahead on or off.
+
+Your settings and save states are kept.
+
 ## 0.2.0 — 2026-12-13
 
 A new menu, drawn like a Super Nintendo cartridge's own, opens when you start
