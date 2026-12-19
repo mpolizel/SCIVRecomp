@@ -188,7 +188,12 @@ if(WIN32 AND SNESRECOMP_SETUP_HOST)
         src/sciv_inflate.c
         ${SNESRECOMP_ROOT}/runner/src/sha256.c
         ${SNESRECOMP_ROOT}/runner/src/rom_patch.c
-        ${SNESRECOMP_ROOT}/runner/src/crc32.c)
+        ${SNESRECOMP_ROOT}/runner/src/crc32.c
+        # MODS: the framework's own mod catalog code, as the game uses it.
+        menu/mods.cpp
+        ${SNESRECOMP_ROOT}/runner/src/rom_identity.c
+        ${SNESRECOMP_ROOT}/runner/src/sha1.c
+        ${SNESRECOMP_ROOT}/runner/src/mod_runtime.cpp)
     set(_menu_rc "${CMAKE_CURRENT_BINARY_DIR}/SCIVMenu.rc")
     file(WRITE "${_menu_rc}.in"
         "1 ICON \"${CMAKE_SOURCE_DIR}/assets/windows/recomp.ico\"\n"
