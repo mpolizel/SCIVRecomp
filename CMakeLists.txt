@@ -176,9 +176,9 @@ target_include_directories(SuperCastlevaniaIvSNESRecomp PRIVATE
 
 # Windows: the SNES-style menu (menu/), the program a player sees first. It is
 # built with the setup program and shipped in snesmenu/ -- the player's own
-# rebuild compiles the game only. src/main.c opens it; the launcher above stays
-# reachable from it (SYSTEM > CLASSIC LAUNCHER), from --launcher and from
-# RecompLauncher, and is what opens when snesmenu/ is missing.
+# rebuild compiles the game only. src/main.c opens it, for --launcher and
+# RecompLauncher too; the launcher above opens only when snesmenu/ is missing
+# or SNESRECOMP_CLASSIC=1 is set (the menu sets it when build tools fail).
 if(WIN32 AND SNESRECOMP_SETUP_HOST)
     add_executable(SCIVMenu WIN32
         menu/menu.c
