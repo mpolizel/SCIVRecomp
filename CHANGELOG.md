@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.3 — 2026-12-21
+
+The credits show the whole picture. The top of the screen flashed black while
+they played, often down to half of it, because the game opens the picture from
+an interrupt on the first line and that interrupt was taken late. Reported by
+shadowqueen2030-wq in issue 7.
+
+Your settings, saves and save states are kept.
+
 ## 0.2.2 — 2026-12-19
 
 The menu has a MODS page. ADD A MOD takes a `.snesmod` file made for this

@@ -1,0 +1,20 @@
+diff --git a/runner/src/snes/interp_bridge.c b/runner/src/snes/interp_bridge.c
+--- a/runner/src/snes/interp_bridge.c
++++ b/runner/src/snes/interp_bridge.c
+@@ -1876,8 +1876,14 @@
+          * program run must return to its owning scheduler as soon as either
+          * the CPU H/V comparator or a coprocessor asserts IRQ; otherwise a
+          * perfectly live hardware-poll loop can monopolize the bridge and
+-         * starve the handler forever. */
+-        if (auto_quiescent && steps && !in.i && g_snes &&
++         * starve the handler forever.
++         * An interrupt handler that executed CLI is interruptible too. Super
++         * Castlevania IV runs its game logic inside NMI with I clear, and its
++         * credits open the picture from an IRQ on the first line: taken only
++         * after the handler's RTI, that IRQ left the top of the screen black.
++         * The host delivers the IRQ on top of this frame and then resumes the
++         * handler here, exactly as it does for one parked at the deadline. */
++        if ((auto_quiescent || stop_on_rti) && steps && !in.i && g_snes &&
+             (g_snes->inIrq ||
+              (g_snes->cart && g_snes->cart->superfx &&
+               g_snes->cart->superfx->irq_pending) ||

@@ -197,6 +197,7 @@ git -C snesrecomp apply ../patches/snesrecomp-z-path-brackets.patch
 git -C snesrecomp apply ../patches/snesrecomp-zz-seat-guid.patch
 git -C snesrecomp apply ../patches/snesrecomp-zzz-menu-exit.patch
 git -C snesrecomp apply ../patches/snesrecomp-zzzz-fast-renderer-default.patch
+git -C snesrecomp apply ../patches/snesrecomp-zzzz-irq-in-nmi.patch
 git -C snesrecomp apply ../patches/snesrecomp-zzzz-pad-labels.patch
 git -C snesrecomp apply ../patches/snesrecomp-zzzz-performance-log.patch
 git -C snesrecomp apply ../patches/snesrecomp-zzzz-raster-journal-rollback.patch
@@ -205,6 +206,11 @@ git -C snesrecomp apply ../patches/snesrecomp-zzzz-runahead-wai-latch.patch
 git -C recomp-ui apply ../patches/recomp-ui-host-toggle.patch
 git -C recomp-ui apply ../patches/recomp-ui-x-host-extras.patch
 ```
+
+`snesrecomp-zzzz-irq-in-nmi.patch` lets a raster IRQ interrupt an NMI handler
+that has cleared I. The credits open the picture from an IRQ on the first line
+while the game logic is still running inside NMI; the IRQ used to wait for that
+handler to return, so the top of the screen stayed black and flashed.
 
 `snesrecomp-nmi-nested-wait.patch` is required for this game (it applies on
 top of `snesrecomp-nmi-idle-loop-wai.patch`). Super Castlevania IV runs its
