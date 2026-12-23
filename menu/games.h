@@ -44,7 +44,7 @@ static const char *const kTags[] = {"CO-OP", "UNCENSORED", "MSU-1"};
 static int ScivPlayers(void) { return ScivPatchesPlayerCount(); }
 static const GameDef g_game = {
     "SUPER CASTLEVANIA IV", NULL, "SUPER CASTLEVANIA IV", "Super Castlevania IV Recomp",
-    "SuperCastlevaniaIvSNESRecomp.exe", "mpolizel/SCIVRecomp", "0.2.3", 0xb64ffb12u,
+    "SuperCastlevaniaIvSNESRecomp.exe", "mpolizel/SCIVRecomp", "0.2.4", 0xb64ffb12u,
     1, ScivPlayers, "ONE PLAYER GAME. TURN ON CO-OP IN EXTRAS FOR PLAYER 2.", NULL,
     "SCIV_EXTRAS_INI", ScivPatchesConfigureLauncher, kTags, NULL, 0, NULL, NULL,
     {176, 40, 40}, {96, 16, 16}, {104, 52, 144},

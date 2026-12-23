@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.4 — 2026-12-23
+
+Under Wine or Proton on Linux, the first start no longer stalls on
+"Building...". The build output went through PowerShell, which Wine does not
+really have; it now goes straight to `build\snesrecomp_rebuild.log`. If the
+build fails, the window shows the error lines from that log.
+
+When `curl.exe` or `tar.exe` is missing (a plain Wine setup has neither), the
+setup downloads the build tools itself and unpacks them with its own zip
+reader, so "Download latest portable toolchain" and "Browse zip..." work there
+too. Windows 10 and 11 still use curl and tar first.
+
+Reported and tested under Wine by MetalSJ13 (BTTSNESRecomp issue 3).
+
+Your settings, saves and save states are kept.
+
 ## 0.2.3 — 2026-12-21
 
 The credits show the whole picture. The top of the screen flashed black while
