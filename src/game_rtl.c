@@ -36,6 +36,7 @@
 
 #include "beam_frame_driver.h"
 #include "common_rtl.h"
+#include "sciv_achievements.h"
 #include "sciv_patches.h"
 
 /* Save states carry the CPU's place too, not only memory.
@@ -66,6 +67,9 @@ static void GameStateLoaded(uint32_t version)
     if (s_state_has_execution)
         RtlApplyExecutionState();
     s_state_has_execution = false;
+    /* Run-Ahead restores the same moment every frame; only a real load counts. */
+    if (!RtlIsRollbackLoad())
+        ScivAchStateLoaded();
 }
 
 void GameRunOneFrame(void)

@@ -44,6 +44,7 @@
 
 #include "config.h"
 #include "sciv_update.h"
+#include "sciv_achievements.h"
 #include "sciv_patches.h"
 #include <string.h>
 
@@ -180,6 +181,9 @@ static void ScivAfterConfig(void)
     ScivUpdateCheckOnStart(SNES_GAME_VERSION);
 }
 
+static void ScivRomLoaded(const uint8_t *rom, size_t size) { (void)rom; (void)size; ScivAchStart(); }
+static void ScivAfterFrame(const SnesDesktopHostFrameStats *stats) { (void)stats; ScivAchFrame(); }
+
 static const SnesDesktopHostGame kGameHost = {
     .display_name        = "Super Castlevania IV",
     .window_title        = "Super Castlevania IV",
@@ -193,6 +197,9 @@ static const SnesDesktopHostGame kGameHost = {
     .num_players         = 1,
     .shader_supported    = 1,
     .after_config        = ScivAfterConfig,
+    .on_rom_loaded       = ScivRomLoaded,
+    .after_run_frame     = ScivAfterFrame,
+    .on_shutdown         = ScivAchStop,
     /* The Uncensored hack and MSU-1 packs chosen in the launcher, applied
      * in memory: see sciv_patches.c. */
     .replace_rom         = ScivReplaceRom,

@@ -40,6 +40,7 @@ add_executable(SuperCastlevaniaIvSNESRecomp
     ${SNESRECOMP_RUNNER_SOURCES}
     src/main.c
     src/sciv_update.c
+    src/sciv_achievements.c
     src/sciv_patches.c
     src/sciv_zip.c
     src/sciv_inflate.c
@@ -95,6 +96,10 @@ target_compile_definitions(SuperCastlevaniaIvSNESRecomp PRIVATE
     SNES_GAME_TITLE="Super Castlevania IV"
 )
 snesrecomp_target_sdl(SuperCastlevaniaIvSNESRecomp)
+
+# Recomp Achievements (RecompLauncher), src/sciv_achievements.c.
+add_subdirectory("${CMAKE_SOURCE_DIR}/ext/rl-achievements/sdk" "${CMAKE_BINARY_DIR}/rl_achievements" EXCLUDE_FROM_ALL)
+target_link_libraries(SuperCastlevaniaIvSNESRecomp PRIVATE rl_achievements)
 
 # The desktop host: launcher flow, ROM resolution, config.ini + [KeyMap],
 # window + SDL/OpenGL presenters, audio, gamepads, the save-state browser and
