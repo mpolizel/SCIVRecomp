@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.8 — 2027-01-01
+
+With AUTOSAVE on, the place where you are is now also kept once a minute while
+you play. It was kept only when the game was closed normally. If the game is
+cut off, the next start goes on from there.
+
+Your settings, saves and save states are kept.
+
 ## 0.2.7 — 2026-12-31
 
 The game could stop for about a tenth of a second the first time a Mode 7
